@@ -47,14 +47,23 @@ const demoQuestions = [
  {prompt:"Đơn vị phổ biến để đo độ phân giải ảnh raster là gì?",options:["FPS","DPI/PPI","MP3","WAV"],correct:1,explanation:"DPI/PPI mô tả mật độ điểm ảnh/điểm in."}
 ];
 const $=id=>document.getElementById(id);
-let auth,db,uid=null,roomCode=null,isHost=false,playerName="",roomRef=null,roomData=null,unsub=null,clock=null,selected=null;
+let auth,db,uid=null,roomCode=null,isHost=false,playerName="",roomRef=null,roomData=null,unsub=null,clock=null,selected=null,serverTimeOffset=0,serverTimeReady=false,serverOffsetListener=false;
 function show(id){["joinBox","hostBox","lobby","game","result"].forEach(x=>$(x).classList.add("hidden"));if(id)$(id).classList.remove("hidden");}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function setStatus(s){$("connection").textContent="● "+s;}
+function serverNow(){return Date.now()+serverTimeOffset;}
 function readyFirebase(){
- if(firebase.apps.length){auth=firebase.auth();db=firebase.database();return Promise.resolve();}
  if(firebaseConfig.apiKey==="PASTE_API_KEY")return Promise.reject(new Error("Bạn chưa điền Firebase config."));
- firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.database();
+ if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+ auth=firebase.auth();db=firebase.database();
+ if(!serverOffsetListener){
+  serverOffsetListener=true;
+  db.ref(".info/serverTimeOffset").on("value",snap=>{
+   serverTimeOffset=Number(snap.val())||0;serverTimeReady=true;
+   if(roomData&&(roomData.status==="question"||roomData.status==="reveal"))renderRoom();
+  },()=>{serverTimeReady=false;});
+ }
+ if(auth.currentUser){uid=auth.currentUser.uid;setStatus("Đã kết nối Firebase");return Promise.resolve();}
  return auth.signInAnonymously().then(c=>{uid=c.user.uid;setStatus("Đã kết nối Firebase");});
 }
 function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
@@ -95,21 +104,22 @@ function renderLobby(){
  if(window.QRCode)new QRCode($("qr"),{text:joinUrl,width:150,height:150});
  if(isHost)$("startGame").onclick=startGame;
 }
-async function startGame(){await roomRef.update({status:"question",currentIndex:0,startedAt:Date.now(),answers:{}});}
+async function startGame(){await roomRef.update({status:"question",currentIndex:0,startedAt:firebase.database.ServerValue.TIMESTAMP,answers:{}});}
 function renderGame(){
  const q=roomData.questions[roomData.currentIndex];if(!q)return;
  if(roomData.status==="reveal"){renderReveal(q);return;}
- const elapsed=Math.max(0,Math.floor((Date.now()-roomData.startedAt)/1000));const remain=Math.max(0,20-elapsed);
+ if(!serverTimeReady){$("game").innerHTML='<div class="center notice">Đang đồng bộ đồng hồ với máy chủ…</div>';return;}
+ const elapsed=Math.max(0,Math.floor((serverNow()-roomData.startedAt)/1000));const remain=Math.max(0,20-elapsed);
  const existing=(roomData.answers||{})[uid];selected=existing?existing.choice:null;
  $("game").innerHTML=`<div class="row"><div><div class="pixel">ROUND ${roomData.currentIndex+1}/${roomData.questions.length}</div></div><div class="center"><div class="timer" id="timer">${remain}</div></div></div><div class="progress"><div class="bar" id="bar" style="width:${remain/20*100}%"></div></div><h2>${esc(q.prompt)}</h2><div class="answers">${q.options.map((a,i)=>`<button class="answer ${selected===i?'selected':''}" data-choice="${i}" ${existing||remain===0||isHost?'disabled':''}>${"ABCD"[i]}. ${esc(a)}</button>`).join("")}</div><p id="answerStatus" class="notice">${isHost?"Đang điều khiển trận đấu. Bấm công bố kết quả khi hết giờ hoặc mọi người đã trả lời.":existing?"Đã ghi nhận câu trả lời của bạn!":remain===0?"Đã hết giờ.":"Chọn một đáp án trên điện thoại."}</p>${isHost?`<div class="statgrid"><div class="stat"><strong>${Object.keys(roomData.players||{}).length}</strong>Người chơi</div><div class="stat"><strong>${Object.keys(roomData.answers||{}).length}</strong>Đã trả lời</div><div class="stat"><strong>${remain}s</strong>Còn lại</div></div><p><button id="revealBtn" class="btn3">CÔNG BỐ KẾT QUẢ</button></p>`:""}`;
  document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>submitAnswer(Number(b.dataset.choice)));
  if(isHost)$("revealBtn").onclick=reveal;
  startClock();
 }
-function startClock(){if(clock)clearInterval(clock);clock=setInterval(()=>{if(!roomData||roomData.status!=="question"){clearInterval(clock);return;}const remain=Math.max(0,20-Math.floor((Date.now()-roomData.startedAt)/1000));const t=$("timer"),bar=$("bar");if(t)t.textContent=remain;if(bar)bar.style.width=(remain/20*100)+"%";if(remain===0&&isHost)reveal();},250);}
+function startClock(){if(clock)clearInterval(clock);clock=setInterval(()=>{if(!roomData||roomData.status!=="question"){clearInterval(clock);return;}const remain=Math.max(0,20-Math.floor((serverNow()-roomData.startedAt)/1000));const t=$("timer"),bar=$("bar");if(t)t.textContent=remain;if(bar)bar.style.width=(remain/20*100)+"%";if(remain===0&&isHost)reveal();},250);}
 async function submitAnswer(choice){
  if(!roomRef||isHost)return;const old=(roomData.answers||{})[uid];if(old)return;
- await roomRef.child("answers/"+uid).set({choice,at:Date.now()});
+ await roomRef.child("answers/"+uid).set({choice,at:firebase.database.ServerValue.TIMESTAMP});
  $("answerStatus").textContent="Đã ghi nhận câu trả lời!";
 }
 async function reveal(){
@@ -124,7 +134,7 @@ function renderReveal(q){
  $("game").innerHTML=`<div class="center"><div class="pixel">ANSWER REVEALED</div><h2>${esc(q.prompt)}</h2><div class="panel" style="border-color:var(--green)"><div class="pixel" style="color:var(--green)">CORRECT ANSWER</div><h2>${"ABCD"[correct]}. ${esc(q.options[correct])}</h2><p>${esc(q.explanation||"")}</p></div><div class="statgrid"><div class="stat"><strong>${Object.keys(roomData.players||{}).length}</strong>Người chơi</div><div class="stat"><strong>${Object.keys(answers).length}</strong>Đã trả lời</div><div class="stat"><strong>${Object.values(answers).filter(a=>a.choice===correct).length}</strong>Trả lời đúng</div></div><h3>BẢNG XẾP HẠNG</h3><div class="list">${sortedPlayers().slice(0,5).map((p,i)=>`<div class="rank"><span>${["🥇","🥈","🥉","4.","5."][i]} ${esc(p.name)}</span><strong>${p.score}</strong></div>`).join("")}</div>${isHost?`<p><button id="nextBtn" class="btn4">${roomData.currentIndex+1===roomData.questions.length?"KẾT THÚC GAME":"CÂU TIẾP THEO →"}</button></p>`:'<p class="notice">Chờ Host chuyển câu tiếp theo...</p>'}</div>`;
  if(isHost)$("nextBtn").onclick=nextQuestion;
 }
-async function nextQuestion(){const next=roomData.currentIndex+1;if(next>=roomData.questions.length){await roomRef.update({status:"finished"});}else{await roomRef.update({status:"question",currentIndex:next,startedAt:Date.now(),answers:{}});}}
+async function nextQuestion(){const next=roomData.currentIndex+1;if(next>=roomData.questions.length){await roomRef.update({status:"finished"});}else{await roomRef.update({status:"question",currentIndex:next,startedAt:firebase.database.ServerValue.TIMESTAMP,answers:{}});}}
 function renderFinal(){
  if(clock)clearInterval(clock);const ranks=sortedPlayers();
  $("result").innerHTML=`<div class="center"><div class="pixel">GAME OVER</div><h1 style="color:var(--yellow)">VICTORY!</h1><p class="muted">Đấu trường đã tìm ra nhà vô địch.</p><div class="list">${ranks.map((p,i)=>`<div class="rank"><span>${["🏆","🥈","🥉"][i]||"👾"} ${esc(p.name)}</span><strong>${p.score} pts</strong></div>`).join("")}</div>${isHost?'<p><button id="csvBtn" class="btn2">TẢI KẾT QUẢ CSV</button> <button id="newBtn">TẠO PHÒNG MỚI</button></p>':'<p class="notice">Cảm ơn bạn đã tham gia!</p>'}</div>`;
