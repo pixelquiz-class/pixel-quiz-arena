@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PIXEL QUIZ ARENA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101126;--panel:#222443;--panel2:#292b52;--purple:#9b78ff;--cyan:#22d3ee;--yellow:#facc15;--green:#4ade80;--red:#fb7185;--white:#f8fafc;--muted:#b8b9d2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#28204e 0,var(--bg) 48%);color:var(--white);font-family:'VT323',monospace;font-size:24px;min-height:100vh}
+button,input,textarea{font:inherit}button{cursor:pointer;border:0;color:#111329;background:var(--yellow);padding:12px 16px;box-shadow:4px 4px 0 #8b6500;font-family:'VT323',monospace;font-size:25px}button:hover{transform:translate(-1px,-1px);filter:brightness(1.08)}button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+input,textarea{width:100%;background:#111329;color:white;border:2px solid #555783;padding:10px;outline:none}textarea{min-height:210px;font-size:18px;line-height:1.3}
+.wrap{max-width:1000px;margin:auto;padding:22px 16px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.brand{font-family:'Press Start 2P';font-size:clamp(13px,2.6vw,23px);line-height:1.7;color:var(--yellow);text-shadow:3px 3px #7c3aed}.tag{color:var(--cyan);font-size:20px}.panel{background:linear-gradient(145deg,#292b52,#1b1c39);border:3px solid #7770b8;box-shadow:7px 7px 0 #090a18;padding:20px;margin:14px 0}.center{text-align:center}.muted{color:var(--muted)}.small{font-size:19px}.pixel{font-family:'Press Start 2P';font-size:11px;line-height:1.8}.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1}.hidden{display:none!important}.btn2{background:var(--cyan);box-shadow:4px 4px 0 #087d91}.btn3{background:var(--purple);color:white;box-shadow:4px 4px 0 #5235a5}.btn4{background:var(--green);box-shadow:4px 4px 0 #19753a}.btn-danger{background:var(--red);box-shadow:4px 4px 0 #9f2940}.answers{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}.answer{min-height:74px;text-align:left;background:#33365f;color:white;border:2px solid #7770b8;box-shadow:4px 4px 0 #101126}.answer:nth-child(2){border-color:#22d3ee}.answer:nth-child(3){border-color:#facc15}.answer:nth-child(4){border-color:#4ade80}.answer.selected{background:#6d50c7;outline:3px solid white}.answer.correct{background:#176c43}.answer.wrong{background:#8e2940}.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#111329;padding:12px;text-align:center;border:2px solid #4d4f80}.stat strong{display:block;color:var(--yellow);font-size:32px}.list{display:grid;gap:8px}.person,.rank{background:#111329;border:1px solid #4d4f80;padding:9px 12px;display:flex;justify-content:space-between;gap:10px}.rank:nth-child(1){border-color:var(--yellow)}.rank:nth-child(2){border-color:#cbd5e1}.rank:nth-child(3){border-color:#d97706}.badge{color:var(--cyan)}.timer{font-family:'Press Start 2P';font-size:clamp(26px,5vw,48px);color:var(--yellow);margin:12px}.progress{height:12px;background:#111329;border:1px solid #666;overflow:hidden}.bar{height:100%;background:var(--cyan);width:100%;transition:width .2s}.qr{background:white;padding:10px;display:inline-block;margin:10px}.notice{padding:10px;background:#111329;border-left:4px solid var(--cyan);margin:10px 0}.footer{text-align:center;color:#8889ad;font-size:17px;margin-top:28px}
+@media(max-width:600px){.panel{padding:14px}.answers{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.statgrid{grid-template-columns:1fr 1fr}.pixel{font-size:9px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><div><div class="brand">PIXEL QUIZ ARENA</div><div class="tag">★ KNOWLEDGE BATTLE ★</div></div><div class="small muted" id="connection">● Chưa kết nối</div></header>
+<main id="app"><section class="panel center"><div class="pixel">INSERT KNOWLEDGE</div><h1>READY PLAYER ONE?</h1><p class="muted">Đấu trường kiến thức phong cách 8-bit</p><div class="row"><button id="hostHome">TẠO PHÒNG HOST</button><button class="btn2" id="joinHome">THAM GIA GAME</button></div></section>
+<section id="joinBox" class="panel hidden"><h2 class="pixel">JOIN THE ARENA</h2><label> Mã phòng</label><input id="roomInput" maxlength="6" placeholder="VD: A7K2Q9"><label>Nickname</label><input id="nameInput" maxlength="16" placeholder="Tên của bạn"><p><button class="btn2" id="joinBtn">VÀO PHÒNG</button></p></section>
+<section id="hostBox" class="panel hidden"><h2 class="pixel">HOST CONTROL</h2><p class="muted small">Chỉnh sửa bộ câu hỏi JSON bên dưới. Mỗi câu cần prompt, options (4 lựa chọn), correct (0–3) và explanation.</p><textarea id="questionsInput"></textarea><p><button id="createBtn">TẠO PHÒNG MỚI</button></p></section>
+<section id="lobby" class="panel hidden"></section>
+<section id="game" class="panel hidden"></section>
+<section id="result" class="panel hidden"></section>
+</main><div class="footer">PIXEL QUIZ ARENA • MADE FOR CLASSROOM FUN</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* STEP 1: Paste your Firebase web config here. */
+const firebaseConfig = {
+  apiKey: "AIzaSyDO9-Z1nDdgiRp9RO9L0Hft79cUuYCLTR4",
+  authDomain: "pixel-quiz-arena.firebaseapp.com",
+  databaseURL: "https://pixel-quiz-arena-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pixel-quiz-arena",
+  appId: "1:681250049698:web:3db99dc40648019b2ad1fb"
+};
+const demoQuestions = [
+ {prompt:"Trong thiết kế, RGB thường được sử dụng cho loại sản phẩm nào?",options:["Ấn phẩm in","Màn hình kỹ thuật số","Bao bì offset","In lụa"],correct:1,explanation:"RGB là hệ màu cộng, thường dùng cho màn hình."},
+ {prompt:"Phím tắt thường dùng để Undo là gì?",options:["Ctrl + Z","Ctrl + C","Ctrl + V","Ctrl + S"],correct:0,explanation:"Ctrl + Z giúp hoàn tác thao tác gần nhất."},
+ {prompt:"Định dạng nào thường hỗ trợ nền trong suốt?",options:["JPG","BMP","PNG","TXT"],correct:2,explanation:"PNG hỗ trợ kênh alpha và nền trong suốt."},
+ {prompt:"Trong bố cục, hierarchy thị giác giúp điều gì?",options:["Tăng dung lượng file","Dẫn dắt thứ tự chú ý","Đổi hệ màu","Nén hình ảnh"],correct:1,explanation:"Phân cấp thị giác giúp người xem nhận biết thông tin quan trọng trước."},
+ {prompt:"Đơn vị phổ biến để đo độ phân giải ảnh raster là gì?",options:["FPS","DPI/PPI","MP3","WAV"],correct:1,explanation:"DPI/PPI mô tả mật độ điểm ảnh/điểm in."}
+];
+const $=id=>document.getElementById(id);
+let auth,db,uid=null,roomCode=null,isHost=false,playerName="",roomRef=null,roomData=null,unsub=null,clock=null,selected=null;
+function show(id){["joinBox","hostBox","lobby","game","result"].forEach(x=>$(x).classList.add("hidden"));if(id)$(id).classList.remove("hidden");}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function setStatus(s){$("connection").textContent="● "+s;}
+function readyFirebase(){
+ if(firebase.apps.length){auth=firebase.auth();db=firebase.database();return Promise.resolve();}
+ if(firebaseConfig.apiKey==="PASTE_API_KEY")return Promise.reject(new Error("Bạn chưa điền Firebase config."));
+ firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.database();
+ return auth.signInAnonymously().then(c=>{uid=c.user.uid;setStatus("Đã kết nối Firebase");});
+}
+function randomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+function validQuestions(q){return Array.isArray(q)&&q.length>0&&q.every(x=>x.prompt&&Array.isArray(x.options)&&x.options.length===4&&Number.isInteger(x.correct)&&x.correct>=0&&x.correct<4);}
+function subscribe(){
+ if(unsub)roomRef.off("value",unsub);
+ unsub=s=>{roomData=s.val();if(!roomData)return;renderRoom();};
+ roomRef.on("value",unsub);
+}
+$("hostHome").onclick=()=>{show("hostBox");$("questionsInput").value=JSON.stringify(demoQuestions,null,2);};
+$("joinHome").onclick=()=>{show("joinBox");const p=new URLSearchParams(location.search);if(p.get("room"))$("roomInput").value=p.get("room").toUpperCase();};
+$("createBtn").onclick=async()=>{
+ try{const q=JSON.parse($("questionsInput").value);if(!validQuestions(q))throw Error("Mỗi câu cần đủ 4 đáp án và correct từ 0 đến 3.");
+ await readyFirebase();uid=auth.currentUser.uid;let code=randomCode();roomRef=db.ref("rooms/"+code);
+ await roomRef.set({hostUid:uid,status:"lobby",createdAt:Date.now(),questions:q,currentIndex:-1,startedAt:0,players:{},answers:{},scores:{}});
+ roomCode=code;isHost=true;playerName="HOST";subscribe();
+ }catch(e){alert("Không tạo được phòng: "+e.message);}
+};
+$("joinBtn").onclick=async()=>{
+ try{const code=$("roomInput").value.trim().toUpperCase(),name=$("nameInput").value.trim();if(code.length!==6||!name)throw Error("Nhập mã phòng 6 ký tự và nickname.");
+ await readyFirebase();uid=auth.currentUser.uid;roomCode=code;isHost=false;playerName=name;roomRef=db.ref("rooms/"+code);
+ const snap=await roomRef.once("value");if(!snap.exists())throw Error("Không tìm thấy phòng.");
+ const r=snap.val();if(r.status==="finished")throw Error("Phòng đã kết thúc.");
+ await roomRef.child("players/"+uid).set({name,joinedAt:Date.now()});
+ await roomRef.child("scores/"+uid).set(0);subscribe();
+ }catch(e){alert("Không tham gia được: "+e.message);}
+};
+function renderRoom(){
+ if(!roomData)return;
+ if(roomData.status==="lobby"){show("lobby");renderLobby();}
+ else if(roomData.status==="question"||roomData.status==="reveal"){show("game");renderGame();}
+ else if(roomData.status==="finished"){show("result");renderFinal();}
+}
+function sortedPlayers(){return Object.entries(roomData.players||{}).map(([id,p])=>({id,name:p.name,score:(roomData.scores||{})[id]||0})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));}
+function renderLobby(){
+ const players=Object.values(roomData.players||{});const joinUrl=location.origin+location.pathname+"?room="+roomCode;
+ $("lobby").innerHTML=`<div class="center"><div class="pixel">WAITING ROOM</div><h1>MÃ PHÒNG: <span style="color:var(--yellow)">${roomCode}</span></h1><div id="qr" class="qr"></div><p class="muted">Quét QR hoặc nhập mã phòng để tham gia</p></div><div class="statgrid"><div class="stat"><strong>${players.length}</strong>Người chơi</div><div class="stat"><strong>${roomData.questions.length}</strong>Câu hỏi</div><div class="stat"><strong>20s</strong>Mỗi câu</div></div><h3>PLAYER LIST</h3><div class="list">${players.map(p=>`<div class="person">👾 ${esc(p.name)} <span class="badge">READY</span></div>`).join("")||'<p class="muted">Đang chờ người chơi...</p>'}</div>${isHost?'<p><button id="startGame" class="btn4">BẮT ĐẦU TRẬN ĐẤU ▶</button></p>':'<p class="notice">Bạn đã vào phòng. Chờ Host bắt đầu nhé!</p>'}`;
+ if(window.QRCode)new QRCode($("qr"),{text:joinUrl,width:150,height:150});
+ if(isHost)$("startGame").onclick=startGame;
+}
+async function startGame(){await roomRef.update({status:"question",currentIndex:0,startedAt:Date.now(),answers:{}});}
+function renderGame(){
+ const q=roomData.questions[roomData.currentIndex];if(!q)return;
+ if(roomData.status==="reveal"){renderReveal(q);return;}
+ const elapsed=Math.max(0,Math.floor((Date.now()-roomData.startedAt)/1000));const remain=Math.max(0,20-elapsed);
+ const existing=(roomData.answers||{})[uid];selected=existing?existing.choice:null;
+ $("game").innerHTML=`<div class="row"><div><div class="pixel">ROUND ${roomData.currentIndex+1}/${roomData.questions.length}</div></div><div class="center"><div class="timer" id="timer">${remain}</div></div></div><div class="progress"><div class="bar" id="bar" style="width:${remain/20*100}%"></div></div><h2>${esc(q.prompt)}</h2><div class="answers">${q.options.map((a,i)=>`<button class="answer ${selected===i?'selected':''}" data-choice="${i}" ${existing||remain===0||isHost?'disabled':''}>${"ABCD"[i]}. ${esc(a)}</button>`).join("")}</div><p id="answerStatus" class="notice">${isHost?"Đang điều khiển trận đấu. Bấm công bố kết quả khi hết giờ hoặc mọi người đã trả lời.":existing?"Đã ghi nhận câu trả lời của bạn!":remain===0?"Đã hết giờ.":"Chọn một đáp án trên điện thoại."}</p>${isHost?`<div class="statgrid"><div class="stat"><strong>${Object.keys(roomData.players||{}).length}</strong>Người chơi</div><div class="stat"><strong>${Object.keys(roomData.answers||{}).length}</strong>Đã trả lời</div><div class="stat"><strong>${remain}s</strong>Còn lại</div></div><p><button id="revealBtn" class="btn3">CÔNG BỐ KẾT QUẢ</button></p>`:""}`;
+ document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>submitAnswer(Number(b.dataset.choice)));
+ if(isHost)$("revealBtn").onclick=reveal;
+ startClock();
+}
+function startClock(){if(clock)clearInterval(clock);clock=setInterval(()=>{if(!roomData||roomData.status!=="question"){clearInterval(clock);return;}const remain=Math.max(0,20-Math.floor((Date.now()-roomData.startedAt)/1000));const t=$("timer"),bar=$("bar");if(t)t.textContent=remain;if(bar)bar.style.width=(remain/20*100)+"%";if(remain===0&&isHost)reveal();},250);}
+async function submitAnswer(choice){
+ if(!roomRef||isHost)return;const old=(roomData.answers||{})[uid];if(old)return;
+ await roomRef.child("answers/"+uid).set({choice,at:Date.now()});
+ $("answerStatus").textContent="Đã ghi nhận câu trả lời!";
+}
+async function reveal(){
+ if(!isHost||roomData.status!=="question")return;
+ const q=roomData.questions[roomData.currentIndex],answers=roomData.answers||{},scores={...(roomData.scores||{})};
+ Object.entries(answers).forEach(([id,a])=>{if(a.choice===q.correct){const elapsed=Math.max(0,(a.at-roomData.startedAt)/1000);const pts=Math.max(500,Math.round(1000-(elapsed/20)*500));scores[id]=(scores[id]||0)+pts;}});
+ await roomRef.update({status:"reveal",scores});
+}
+function renderReveal(q){
+ if(clock)clearInterval(clock);
+ const answers=roomData.answers||{};const correct=q.correct;
+ $("game").innerHTML=`<div class="center"><div class="pixel">ANSWER REVEALED</div><h2>${esc(q.prompt)}</h2><div class="panel" style="border-color:var(--green)"><div class="pixel" style="color:var(--green)">CORRECT ANSWER</div><h2>${"ABCD"[correct]}. ${esc(q.options[correct])}</h2><p>${esc(q.explanation||"")}</p></div><div class="statgrid"><div class="stat"><strong>${Object.keys(roomData.players||{}).length}</strong>Người chơi</div><div class="stat"><strong>${Object.keys(answers).length}</strong>Đã trả lời</div><div class="stat"><strong>${Object.values(answers).filter(a=>a.choice===correct).length}</strong>Trả lời đúng</div></div><h3>BẢNG XẾP HẠNG</h3><div class="list">${sortedPlayers().slice(0,5).map((p,i)=>`<div class="rank"><span>${["🥇","🥈","🥉","4.","5."][i]} ${esc(p.name)}</span><strong>${p.score}</strong></div>`).join("")}</div>${isHost?`<p><button id="nextBtn" class="btn4">${roomData.currentIndex+1===roomData.questions.length?"KẾT THÚC GAME":"CÂU TIẾP THEO →"}</button></p>`:'<p class="notice">Chờ Host chuyển câu tiếp theo...</p>'}</div>`;
+ if(isHost)$("nextBtn").onclick=nextQuestion;
+}
+async function nextQuestion(){const next=roomData.currentIndex+1;if(next>=roomData.questions.length){await roomRef.update({status:"finished"});}else{await roomRef.update({status:"question",currentIndex:next,startedAt:Date.now(),answers:{}});}}
+function renderFinal(){
+ if(clock)clearInterval(clock);const ranks=sortedPlayers();
+ $("result").innerHTML=`<div class="center"><div class="pixel">GAME OVER</div><h1 style="color:var(--yellow)">VICTORY!</h1><p class="muted">Đấu trường đã tìm ra nhà vô địch.</p><div class="list">${ranks.map((p,i)=>`<div class="rank"><span>${["🏆","🥈","🥉"][i]||"👾"} ${esc(p.name)}</span><strong>${p.score} pts</strong></div>`).join("")}</div>${isHost?'<p><button id="csvBtn" class="btn2">TẢI KẾT QUẢ CSV</button> <button id="newBtn">TẠO PHÒNG MỚI</button></p>':'<p class="notice">Cảm ơn bạn đã tham gia!</p>'}</div>`;
+ if(isHost){$("csvBtn").onclick=downloadCsv;$("newBtn").onclick=()=>location.href=location.pathname;}
+}
+function downloadCsv(){const rows=[["Rank","Nickname","Score"],...sortedPlayers().map((p,i)=>[i+1,p.name,p.score])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="pixel-quiz-results.csv";a.click();}
+</script>
+</body></html>
