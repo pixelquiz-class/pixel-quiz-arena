@@ -52,6 +52,9 @@ function show(id){["joinBox","hostBox","lobby","game","result"].forEach(x=>$(x).
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function setStatus(s){$("connection").textContent="● "+s;}
 function serverNow(){return Date.now()+serverTimeOffset;}
+function timestampMs(value){const n=Number(value);if(!Number.isFinite(n)||n<=0)return null;return n<1000000000000?n*1000:n;}
+function getRemainingSeconds(){const started=timestampMs(roomData?.startedAt);if(!serverTimeReady||started===null)return null;return Math.max(0,20-Math.floor((serverNow()-started)/1000));}
+function clockDebugText(){const raw=roomData?.startedAt;const started=timestampMs(raw);return `DEBUG CLOCK | startedAt=${String(raw)} | normalized=${String(started)} | offset=${Math.round(serverTimeOffset)}ms | serverNow=${Math.round(serverNow())} | remain=${String(getRemainingSeconds())}`;}
 function readyFirebase(){
  if(firebaseConfig.apiKey==="PASTE_API_KEY")return Promise.reject(new Error("Bạn chưa điền Firebase config."));
  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
@@ -108,15 +111,15 @@ async function startGame(){await roomRef.update({status:"question",currentIndex:
 function renderGame(){
  const q=roomData.questions[roomData.currentIndex];if(!q)return;
  if(roomData.status==="reveal"){renderReveal(q);return;}
- if(!serverTimeReady){$("game").innerHTML='<div class="center notice">Đang đồng bộ đồng hồ với máy chủ…</div>';return;}
- const elapsed=Math.max(0,Math.floor((serverNow()-roomData.startedAt)/1000));const remain=Math.max(0,20-elapsed);
+ const remain=getRemainingSeconds();
+ if(remain===null){$("game").innerHTML='<div class="center notice">Đang đồng bộ đồng hồ với máy chủ hoặc chờ timestamp hợp lệ…</div><p class="small muted">'+esc(clockDebugText())+'</p>';return;}
  const existing=(roomData.answers||{})[uid];selected=existing?existing.choice:null;
- $("game").innerHTML=`<div class="row"><div><div class="pixel">ROUND ${roomData.currentIndex+1}/${roomData.questions.length}</div></div><div class="center"><div class="timer" id="timer">${remain}</div></div></div><div class="progress"><div class="bar" id="bar" style="width:${remain/20*100}%"></div></div><h2>${esc(q.prompt)}</h2><div class="answers">${q.options.map((a,i)=>`<button class="answer ${selected===i?'selected':''}" data-choice="${i}" ${existing||remain===0||isHost?'disabled':''}>${"ABCD"[i]}. ${esc(a)}</button>`).join("")}</div><p id="answerStatus" class="notice">${isHost?"Đang điều khiển trận đấu. Bấm công bố kết quả khi hết giờ hoặc mọi người đã trả lời.":existing?"Đã ghi nhận câu trả lời của bạn!":remain===0?"Đã hết giờ.":"Chọn một đáp án trên điện thoại."}</p>${isHost?`<div class="statgrid"><div class="stat"><strong>${Object.keys(roomData.players||{}).length}</strong>Người chơi</div><div class="stat"><strong>${Object.keys(roomData.answers||{}).length}</strong>Đã trả lời</div><div class="stat"><strong>${remain}s</strong>Còn lại</div></div><p><button id="revealBtn" class="btn3">CÔNG BỐ KẾT QUẢ</button></p>`:""}`;
+ $("game").innerHTML=`<div class="row"><div><div class="pixel">ROUND ${roomData.currentIndex+1}/${roomData.questions.length}</div></div><div class="center"><div class="timer" id="timer">${remain}</div></div></div><div class="progress"><div class="bar" id="bar" style="width:${remain/20*100}%"></div></div><p class="small muted" style="font-size:14px;overflow-wrap:anywhere">${esc(clockDebugText())}</p><h2>${esc(q.prompt)}</h2><div class="answers">${q.options.map((a,i)=>`<button class="answer ${selected===i?'selected':''}" data-choice="${i}" ${existing||remain===0||isHost?'disabled':''}>${"ABCD"[i]}. ${esc(a)}</button>`).join("")}</div><p id="answerStatus" class="notice">${isHost?"Đang điều khiển trận đấu. Bấm công bố kết quả khi hết giờ hoặc mọi người đã trả lời.":existing?"Đã ghi nhận câu trả lời của bạn!":remain===0?"Đã hết giờ.":"Chọn một đáp án trên điện thoại."}</p>${isHost?`<div class="statgrid"><div class="stat"><strong>${Object.keys(roomData.players||{}).length}</strong>Người chơi</div><div class="stat"><strong>${Object.keys(roomData.answers||{}).length}</strong>Đã trả lời</div><div class="stat"><strong>${remain}s</strong>Còn lại</div></div><p><button id="revealBtn" class="btn3">CÔNG BỐ KẾT QUẢ</button></p>`:""}`;
  document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>submitAnswer(Number(b.dataset.choice)));
  if(isHost)$("revealBtn").onclick=reveal;
  startClock();
 }
-function startClock(){if(clock)clearInterval(clock);clock=setInterval(()=>{if(!roomData||roomData.status!=="question"){clearInterval(clock);return;}const remain=Math.max(0,20-Math.floor((serverNow()-roomData.startedAt)/1000));const t=$("timer"),bar=$("bar");if(t)t.textContent=remain;if(bar)bar.style.width=(remain/20*100)+"%";if(remain===0&&isHost)reveal();},250);}
+function startClock(){if(clock)clearInterval(clock);clock=setInterval(()=>{if(!roomData||roomData.status!=="question"){clearInterval(clock);return;}const remain=getRemainingSeconds();const t=$("timer"),bar=$("bar");if(remain===null){if(t)t.textContent="--";return;}if(t)t.textContent=remain;if(bar)bar.style.width=(remain/20*100)+"%";if(remain===0&&isHost)reveal();},250);}
 async function submitAnswer(choice){
  if(!roomRef||isHost)return;const old=(roomData.answers||{})[uid];if(old)return;
  await roomRef.child("answers/"+uid).set({choice,at:firebase.database.ServerValue.TIMESTAMP});
